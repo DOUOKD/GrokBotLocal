@@ -1,0 +1,35 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+dist-renderer/
+*.exe
+*.blockmap
+latest.yml
+
+# Local runtime data, backups, screenshots & browser profiles (DO NOT COMMIT)
+data/
+.backup*/
+.tmp/
+.npm-cache/
+shots/
+*.log
+*-grokbot*.json
+real-grokbot*.json
+final-grokbot.json
+secrets.json
+
+# Machine-local helper scripts, handover notes & stale root copies
+copy-real-data.vbs
+install-real-data.vbs
+launch-grokbot.vbs
+/store.cjs
+/tasks.cjs
+HANDOVER.md
+
+# OS / IDE files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/

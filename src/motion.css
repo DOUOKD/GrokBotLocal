@@ -1,0 +1,673 @@
+/* ==========================================================================
+ * GrokBot Local — Unified Motion & Craft Layer (Claude × Linear Aesthetic)
+ * Single source of truth for easing, thinking aura, shimmer, timeline rail,
+ * streaming caret, topbar anti-clipping, card micro-interactions & a11y.
+ * Loaded AFTER styles.css / design-system.css / bento-theme.css.
+ * ========================================================================== */
+
+:root {
+  --m-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --m-ease-fluid: cubic-bezier(0.22, 1, 0.36, 1);
+  --m-ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --m-dur-micro: 120ms;
+  --m-dur-fast: 180ms;
+  --m-dur-base: 260ms;
+  --m-dur-slow: 360ms;
+  --m-warm-accent: #d97757;
+  --m-warm-glow: rgba(217, 119, 87, 0.28);
+  --m-shimmer-dim: #7c7c85;
+  --m-shimmer-hi: #141416;
+  --m-rail-color: rgba(0, 0, 0, 0.085);
+}
+
+[data-palette='ivory'] {
+  --m-warm-accent: #c6613f;
+  --m-warm-glow: rgba(198, 97, 63, 0.25);
+  --m-shimmer-dim: #8a8376;
+  --m-shimmer-hi: #1c1b18;
+  --m-rail-color: rgba(28, 27, 24, 0.11);
+}
+
+[data-palette='soot'],
+[data-theme='dark'] {
+  --m-warm-accent: #e08d6d;
+  --m-warm-glow: rgba(224, 141, 109, 0.26);
+  --m-shimmer-dim: #7d8390;
+  --m-shimmer-hi: #f4f4f6;
+  --m-rail-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-palette='ios'] {
+  --m-warm-accent: #c96c4c;
+  --m-warm-glow: rgba(201, 108, 76, 0.22);
+  --m-shimmer-dim: #7a7a80;
+  --m-shimmer-hi: #000000;
+  --m-rail-color: rgba(60, 60, 67, 0.14);
+}
+
+[data-palette='ios-dark'] {
+  --m-warm-accent: #e08d6d;
+  --m-warm-glow: rgba(224, 141, 109, 0.24);
+  --m-shimmer-dim: #8e8e93;
+  --m-shimmer-hi: #f5f5f7;
+  --m-rail-color: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- 1. Claude-Grade Soft Sparkle Aura ---------- */
+@keyframes mSparkleTurn {
+  0% {
+    transform: rotate(0deg) scale(0.92);
+    opacity: 0.8;
+  }
+  50% {
+    transform: rotate(90deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(180deg) scale(0.92);
+    opacity: 0.8;
+  }
+}
+
+@keyframes mSparkleHalo {
+  0%, 100% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.72;
+  }
+}
+
+.claude-sparkle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  color: var(--m-warm-accent);
+  flex: 0 0 auto;
+  animation: none;
+}
+
+.claude-sparkle::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  background: radial-gradient(circle, var(--m-warm-glow) 0%, transparent 72%);
+  pointer-events: none;
+  animation: mSparkleHalo 2.4s var(--m-ease-fluid) infinite;
+}
+
+.claude-sparkle .m-sparkle-svg {
+  position: relative;
+  z-index: 1;
+  width: 14px;
+  height: 14px;
+  transform-origin: center;
+  animation: mSparkleTurn 3.2s var(--m-ease-fluid) infinite;
+  will-change: transform, opacity;
+}
+
+/* ---------- 2. Refined Shimmer Sweep Across All 4 Palettes ---------- */
+@keyframes mShimmerSweep {
+  0% { background-position: 140% 0; }
+  100% { background-position: -140% 0; }
+}
+
+.shimmer-text {
+  background: linear-gradient(
+    90deg,
+    var(--m-shimmer-dim) 0%,
+    var(--m-shimmer-dim) 34%,
+    var(--m-shimmer-hi) 50%,
+    var(--m-shimmer-dim) 66%,
+    var(--m-shimmer-dim) 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: 520;
+  letter-spacing: -0.005em;
+  animation: mShimmerSweep 2.1s linear infinite;
+}
+
+/* ---------- 3. Claude × Linear Interleaved Timeline ---------- */
+@keyframes mRingSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes mStepIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.claude-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.claude-timeline.compact {
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.claude-timeline.has-rail {
+  padding-left: 14px;
+}
+
+.claude-timeline.has-rail::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 9px;
+  bottom: 9px;
+  width: 1px;
+  background: linear-gradient(
+    180deg,
+    var(--m-rail-color) 0%,
+    var(--m-rail-color) 88%,
+    transparent 100%
+  );
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.tl-block {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Subtle node anchor along the timeline rail */
+.claude-timeline.has-rail > .tl-thinking::before {
+  content: '';
+  position: absolute;
+  left: -13.5px;
+  top: 10.5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--muted-2);
+  box-shadow: 0 0 0 3px var(--bg, #fafafa);
+  transition: background-color var(--m-dur-base) var(--m-ease-out), opacity var(--m-dur-base) var(--m-ease-out);
+}
+/* 活跃思考行已有发光星芒，隐藏导轨重复圆点 */
+.claude-timeline.has-rail > .tl-thinking.active::before {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.tl-row-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 3.5px 9px 3.5px 5px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-2);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  text-align: left;
+  transition:
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    color var(--m-dur-fast) var(--m-ease-out),
+    border-color var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press);
+}
+
+.tl-row-toggle:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tl-row-toggle:active {
+  transform: scale(0.985);
+}
+
+.tl-thinking.done .tl-row-toggle {
+  padding-left: 2px;
+  color: var(--muted-2);
+}
+.tl-thinking.done .tl-row-toggle:hover {
+  color: var(--muted);
+  background: var(--hover);
+  padding-left: 6px;
+}
+
+.tl-thinking.active .tl-row-toggle {
+  color: var(--text);
+  background: color-mix(in srgb, var(--m-warm-accent) 7%, transparent);
+  border-color: color-mix(in srgb, var(--m-warm-accent) 20%, transparent);
+  padding: 4px 10px 4px 6px;
+}
+
+.tl-think-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--muted-2);
+  opacity: 0.72;
+  margin: 0 2px;
+  flex: 0 0 auto;
+  transition: opacity var(--m-dur-base) var(--m-ease-out), transform var(--m-dur-base) var(--m-ease-out);
+}
+.claude-timeline.has-rail > .tl-thinking .tl-think-dot {
+  display: none;
+}
+
+.tl-tool-live-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 2px 4px 2px 2px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tl-tool-group .tl-row-toggle {
+  background: var(--bg-soft);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  padding: 4.5px 10px 4.5px 8px;
+  border-radius: 9px;
+  font-size: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+
+.tl-tool-group.active .tl-row-toggle {
+  border-color: color-mix(in srgb, var(--m-warm-accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--m-warm-accent) 5%, var(--bg-soft));
+  color: var(--text);
+}
+
+.tl-tool-group .tl-row-toggle:hover {
+  border-color: var(--line-strong);
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tl-spinner-ring {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--m-warm-accent) 24%, transparent);
+  border-top-color: var(--m-warm-accent);
+  animation: mRingSpin 0.85s linear infinite;
+  flex: 0 0 auto;
+}
+
+.tl-tool-svg {
+  width: 13px;
+  height: 13px;
+  opacity: 0.72;
+  flex: 0 0 auto;
+  color: currentColor;
+}
+
+.tl-chevron {
+  display: inline-block;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--muted-2);
+  transition: transform var(--m-dur-base) var(--m-ease-out), color var(--m-dur-fast) ease;
+  transform: rotate(0deg);
+  flex: 0 0 auto;
+}
+
+.tl-chevron.open {
+  transform: rotate(90deg);
+  color: var(--text);
+}
+
+.tl-think-body {
+  margin: 5px 0 2px 2px;
+  padding: 9px 12px;
+  border-left: 2px solid color-mix(in srgb, var(--line-strong) 85%, transparent);
+  border-radius: 0 9px 9px 0;
+  background: var(--bg-soft);
+  font-size: 12.2px;
+  line-height: 1.62;
+  color: var(--muted);
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.tl-tool-list {
+  margin: 5px 0 2px;
+  padding: 6px 8px;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--bg-soft);
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  max-height: 200px;
+  overflow-y: auto;
+}
+
+.tl-tool-list li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3.5px 5px;
+  border-radius: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: background-color var(--m-dur-micro) ease;
+}
+
+.tl-tool-list li:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.nm-collapse.is-open .tl-tool-list li {
+  animation: mStepIn var(--m-dur-base) var(--m-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 20ms);
+}
+
+.claude-timeline .tl-text > p:first-child {
+  margin-top: 0;
+}
+.claude-timeline .tl-text > p:last-child {
+  margin-bottom: 0;
+}
+
+/* Soften SmoothCollapse reveal for zero harsh popping */
+.nm-collapse {
+  transition:
+    grid-template-rows var(--m-dur-base) var(--m-ease-fluid),
+    opacity var(--m-dur-fast) var(--m-ease-out);
+  opacity: 0;
+}
+.nm-collapse.is-open {
+  opacity: 1;
+}
+
+/* ---------- 4. Streaming Text Breath Indicator (replaces flat opacity:0.92) ---------- */
+@keyframes mCaretPulse {
+  0%, 100% {
+    opacity: 0.92;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.35;
+    transform: scale(0.84);
+  }
+}
+
+.msg-content.streaming {
+  opacity: 1;
+}
+
+.msg-content.streaming > .md > p:last-child::after,
+.msg-content.streaming > .md > h3:last-child::after,
+.msg-content.streaming > .md > h4:last-child::after,
+.msg-content.streaming > .md > h5:last-child::after,
+.msg-content.streaming > .md > blockquote:last-child::after,
+.msg-content.streaming > .md > ul:last-child > li:last-child::after,
+.msg-content.streaming > .md > ol:last-child > li:last-child::after,
+.msg-content.streaming > .md:empty::after,
+.msg-content.streaming:empty::after {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 5px;
+  border-radius: 999px;
+  background: var(--m-warm-accent);
+  vertical-align: middle;
+  transform: translateY(-1px);
+  animation: mCaretPulse 1.15s var(--m-ease-fluid) infinite;
+}
+
+/* ---------- 5. Message Arrival & Quiet Chrome ---------- */
+@keyframes mMsgArrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.msg-enter {
+  animation: mMsgArrive var(--m-dur-base) var(--m-ease-out) both;
+}
+
+.msg-row .msg-quote-btn {
+  opacity: 0.42;
+  transition: opacity var(--m-dur-fast) var(--m-ease-out), background-color var(--m-dur-micro) ease, color var(--m-dur-micro) ease;
+}
+.msg-row:hover .msg-quote-btn,
+.msg-row:focus-within .msg-quote-btn {
+  opacity: 1;
+}
+
+.dispatch-card,
+.choices-card,
+.approval-card,
+.roundtable-card {
+  transition: border-color var(--m-dur-fast) var(--m-ease-out), box-shadow var(--m-dur-base) var(--m-ease-out);
+}
+
+.choices-card .choice-btn {
+  transition:
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    border-color var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press),
+    box-shadow var(--m-dur-fast) var(--m-ease-out);
+}
+.choices-card .choice-btn:active {
+  transform: scale(0.99);
+}
+
+/* ---------- 6. TopBar Anti-Clipping & Refined Swatch Pills ---------- */
+.topbar-global {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.topbar-left {
+  flex: 0 1 auto;
+  min-width: 0;
+  gap: 8px;
+}
+
+.topbar-theme-pills {
+  flex-shrink: 0;
+  gap: 2px;
+  padding: 2.5px;
+}
+
+.topbar-theme-dot-btn {
+  padding: 3px 5px;
+  gap: 0;
+  border-radius: 9999px;
+  transition:
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    color var(--m-dur-fast) var(--m-ease-out),
+    padding var(--m-dur-base) var(--m-ease-out),
+    gap var(--m-dur-base) var(--m-ease-out),
+    box-shadow var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press);
+}
+
+.topbar-theme-dot-btn:active {
+  transform: scale(0.94);
+}
+
+.topbar-theme-dot-btn .topbar-swatch {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  transition: transform var(--m-dur-fast) var(--m-ease-out), box-shadow var(--m-dur-fast) var(--m-ease-out);
+}
+
+.topbar-theme-dot-btn:hover .topbar-swatch {
+  transform: scale(1.12);
+}
+
+.topbar-theme-dot-btn .topbar-theme-label {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 10.5px;
+  transition: max-width var(--m-dur-base) var(--m-ease-out), opacity var(--m-dur-fast) var(--m-ease-out);
+}
+
+.topbar-theme-dot-btn.active {
+  padding: 3px 9px 3px 6.5px;
+  gap: 5px;
+  font-weight: 560;
+  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.08);
+}
+
+.topbar-theme-dot-btn.active .topbar-theme-label {
+  max-width: 60px;
+  opacity: 1;
+}
+
+.topbar-search-pill {
+  flex: 0 1 300px;
+  min-width: 170px;
+  max-width: 320px;
+  transition:
+    border-color var(--m-dur-fast) var(--m-ease-out),
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    box-shadow var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press);
+}
+
+.topbar-search-pill:active {
+  transform: scale(0.99);
+}
+
+.topbar-right {
+  flex: 0 0 auto;
+  gap: 5px;
+}
+
+/* Composer subtle calm elevation */
+.composer {
+  transition:
+    border-color var(--m-dur-fast) var(--m-ease-out),
+    box-shadow var(--m-dur-base) var(--m-ease-out);
+}
+
+.composer .send-btn {
+  transition:
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    opacity var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press);
+}
+.composer .send-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.topbar-icon-btn:active,
+.btn-primary:active,
+.btn:active,
+.tool-pill-btn:active {
+  transform: scale(0.96);
+}
+
+/* Window paused state also pauses new continuous animations */
+.is-win-paused .claude-sparkle::before,
+.is-win-paused .claude-sparkle .m-sparkle-svg,
+.is-win-paused .shimmer-text,
+.is-win-paused .tl-spinner-ring,
+.is-win-paused .msg-content.streaming > .md > *:last-child::after,
+.is-win-paused .msg-content.streaming > .md > ul:last-child > li:last-child::after,
+.is-win-paused .msg-content.streaming > .md > ol:last-child > li:last-child::after {
+  animation-play-state: paused !important;
+}
+
+/* Dark theme surface polish for timeline elements */
+[data-theme='dark'] .tl-tool-group .tl-row-toggle,
+[data-theme='dark'] .tl-think-body,
+[data-theme='dark'] .tl-tool-list,
+[data-palette='soot'] .tl-tool-group .tl-row-toggle,
+[data-palette='soot'] .tl-think-body,
+[data-palette='soot'] .tl-tool-list {
+  background: rgba(255, 255, 255, 0.032);
+}
+
+/* Ivory paper warmth for timeline */
+[data-palette='ivory'] .tl-tool-group .tl-row-toggle,
+[data-palette='ivory'] .tl-think-body,
+[data-palette='ivory'] .tl-tool-list {
+  background: rgba(28, 27, 24, 0.03);
+}
+
+/* ---------- 7. Unified Reduced-Motion Guarantee ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .claude-sparkle::before,
+  .claude-sparkle .m-sparkle-svg,
+  .shimmer-text,
+  .tl-spinner-ring,
+  .tl-row-toggle,
+  .tl-chevron,
+  .tl-tool-list li,
+  .msg-content.streaming > .md > *:last-child::after,
+  .msg-content.streaming > .md > ul:last-child > li:last-child::after,
+  .msg-content.streaming > .md > ol:last-child > li:last-child::after,
+  .msg-enter,
+  .msg-row .msg-quote-btn,
+  .nm-collapse,
+  .topbar-theme-dot-btn,
+  .topbar-theme-dot-btn .topbar-theme-label,
+  .topbar-search-pill,
+  .topbar-icon-btn,
+  .composer,
+  .composer .send-btn,
+  .dispatch-card,
+  .choices-card,
+  .approval-card,
+  .roundtable-card {
+    animation: none !important;
+    transition: none !important;
+  }
+  .shimmer-text {
+    background: none !important;
+    color: var(--muted) !important;
+  }
+  .nm-collapse.is-open {
+    opacity: 1 !important;
+  }
+}
