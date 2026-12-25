@@ -5,6 +5,7 @@ import { Markdown } from './Markdown';
 
 interface Props {
   mainBot: Bot;
+  verdictHost?: Bot;
   message: Message;
   onStop: (taskId: string) => void;
   onAddRound: (messageId: string, focus: string) => void;
@@ -152,7 +153,8 @@ function SeatCard({
   );
 }
 
-export function RoundtableCard({ mainBot, message, onStop, onAddRound, onAdopt }: Props) {
+export function RoundtableCard({ mainBot, verdictHost, message, onStop, onAddRound, onAdopt }: Props) {
+  const verdictActor = verdictHost || mainBot;
   const rt = message.roundtable!;
   const [collapsed, setCollapsed] = useState(false);
   const [askRoundOpen, setAskRoundOpen] = useState(false);
@@ -274,8 +276,10 @@ export function RoundtableCard({ mainBot, message, onStop, onAddRound, onAdopt }
             {rt.verdict ? (
               <div className="rt-verdict">
                 <div className="rt-verdict-head">
-                  <BlobAvatar color={mainBot.color} variant={mainBot.blob} size={22} />
-                  <span className="rt-verdict-title">{mainBot.name} · 最终拍板裁决</span>
+                  <BlobAvatar color={verdictActor.color} variant={verdictActor.blob} size={22} />
+                  <span className="rt-verdict-title">
+                    {verdictHost ? `${verdictHost.name}（主持）` : mainBot.name} · 最终拍板裁决
+                  </span>
                   {rt.verdict.durationMs ? (
                     <span className="model-badge">{fmtDur(rt.verdict.durationMs)}</span>
                   ) : null}

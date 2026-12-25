@@ -55,6 +55,9 @@ export function DetailsPanel({
   tasks,
   onClose,
   onUpdate,
+  onUpdateBot,
+  onSelectBot,
+  onOpenSettings,
   onUpdateModel,
   onApplyPreset,
   onResetSession,
@@ -72,6 +75,9 @@ export function DetailsPanel({
   tasks: Task[];
   onClose: () => void;
   onUpdate: (patch: Partial<Bot>) => void;
+  onUpdateBot?: (botId: string, patch: Partial<Bot>) => void;
+  onSelectBot?: (botId: string) => void;
+  onOpenSettings?: () => void;
   onUpdateModel?: (payload: ModelUpdatePayload) => Promise<void> | void;
   onApplyPreset?: (payload: {
     botId: string;
@@ -424,7 +430,130 @@ export function DetailsPanel({
           />
         ) : null}
 
-        {!isAntigravity && bot.kind !== 'group' ? (
+        {bot.kind === 'group' ? (
+          <div className="bento-drawer-card">
+            <div className="bento-card-head">
+              <span className="bento-card-title">群成员 API / 供应商</span>
+              {onOpenSettings ? (
+                <button
+                  type="button"
+                  className="bento-pill outline"
+                  style={{ cursor: 'pointer' }}
+                  onClick={onOpenSettings}
+                >
+                  打开设置
+                </button>
+              ) : null}
+            </div>
+            <div className="bento-card-sub" style={{ marginBottom: 8 }}>
+              群聊本身不占独立 API；报错与计费均归属实际发言成员。
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {((bot.memberIds || [])
+                .map((id) => allBots.find((b) => b.id === id && b.kind !== 'group'))
+                .filter(Boolean) as Bot[]
+              ).map((member) => {
+                const isHost = member.id === bot.hostBotId;
+                const isMemberAg = member.engine === 'antigravity';
+                const customEng =
+                  member.engine && member.engine.startsWith('custom:')
+                    ? customEngines.find((c) => `custom:${c.id}` === member.engine) || null
+                    : null;
+                const mOptions = isMemberAg
+                  ? []
+                  : providers.filter((p) => ['claude', 'codex', 'openai-http', 'anthropic-http', 'custom-cli'].includes(p.kind));
+                const mProvider = mOptions.find((p) => p.id === member.providerId) || null;
+                const mHealth = mProvider ? providerHealth[mProvider.id] : null;
+                const mHealthLabel =
+                  !mHealth || mHealth.state === 'unknown'
+                    ? '未检测'
+                    : mHealth.state === 'healthy'
+                    ? '正常'
+                    : mHealth.state === 'open'
+                    ? '已熔断'
+                    : '降级';
+                const mEndpoint = mProvider
+                  ? mProvider.baseUrl || '继承本机配置'
+                  : customEng
+                  ? `自定义引擎 · ${customEng.baseUrl || customEng.command || customEng.type}`
+                  : member.engine === 'claude'
+                  ? '跟随 CC Switch / 网关'
+                  : member.engine === 'codex'
+                  ? 'Codex CLI 本机配置'
+                  : 'agy CLI 直通';
+                return (
+                  <div
+                    key={member.id}
+                    style={{
+                      padding: '8px 9px',
+                      borderRadius: 10,
+                      border: '1px solid var(--line)',
+                      background: 'var(--bg-soft)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                        <BlobAvatar color={member.color} variant={member.blob} size={20} />
+                        <strong style={{ fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          {member.name}
+                        </strong>
+                        {isHost ? <span className="bento-pill emerald">主持</span> : null}
+                        {mProvider ? (
+                          <span className="bento-pill blue">{mHealthLabel}</span>
+                        ) : null}
+                      </div>
+                      {onSelectBot ? (
+                        <button
+                          type="button"
+                          className="bento-pill outline"
+                          style={{ cursor: 'pointer', flexShrink: 0 }}
+                          onClick={() => onSelectBot(member.id)}
+                          title={`打开「${member.name}」窗口`}
+                        >
+                          管理 →
+                        </button>
+                      ) : null}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        color: 'var(--muted)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis'
+                      }}
+                      title={mEndpoint}
+                    >
+                      {mEndpoint}
+                    </div>
+                    {!isMemberAg && onUpdateBot ? (
+                      <select
+                        style={{ width: '100%', padding: '4px 8px', fontSize: 11.5 }}
+                        value={member.providerId || ''}
+                        onChange={(e) => {
+                          const value = e.target.value || null;
+                          onUpdateBot(member.id, { providerId: value });
+                          flash(value ? `已为「${member.name}」绑定供应商 ✓` : `「${member.name}」已恢复跟随默认 ✓`);
+                        }}
+                      >
+                        <option value="">跟随成员默认 / 网关激活配置</option>
+                        {mOptions.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} · {p.kind}
+                            {p.hasKey ? '' : '（无密钥）'}
+                          </option>
+                        ))}
+                      </select>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : !isAntigravity ? (
           <div className="bento-drawer-card">
             <div className="bento-card-head">
               <span className="bento-card-title">独立 API / 供应商</span>

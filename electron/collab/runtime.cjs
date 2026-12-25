@@ -12,7 +12,18 @@ const {
 } = store;
 
 const BILLING_RE = /(?:API\s*Error|HTTP)\s*[:：]?\s*402\b|\b402\b\s*(?:Payment\s*Required|Insufficient\s*Balance)|insufficient\s*balance/i;
-const BILLING_MESSAGE = 'Claude 主 Bot 额度不足（402 Insufficient Balance），请充值后再试，本任务不会自动重试或切换引擎';
+const BILLING_MESSAGE = '当前模型接口额度不足（402 Insufficient Balance），请充值或切换供应商后再试，本任务不会自动重试或切换引擎';
+
+function formatBillingMessage(botOrLabel) {
+  let label = '';
+  if (typeof botOrLabel === 'string') {
+    label = botOrLabel.trim();
+  } else if (botOrLabel && typeof botOrLabel === 'object') {
+    label = String(botOrLabel.name || botOrLabel.engine || '').trim();
+  }
+  const who = label ? `「${label}」当前接口` : '当前模型接口';
+  return `${who}额度不足（402 Insufficient Balance），请充值或切换供应商后再试，本任务不会自动重试或切换引擎`;
+}
 
 const SKIP_SCAN_DIRS = new Set([
   'node_modules',
@@ -396,7 +407,12 @@ function openRun({
     const durationMs = Date.now() - t0;
     const msgText = (err && err.message) || String(err || '未知错误');
     const billing = Boolean(err && err.billing) || isBillingText(msgText);
-    const failureText = billing ? BILLING_MESSAGE : `执行失败：${msgText}`;
+    let senderLabel = (err && err.billingActor) || (message && message.senderName) || '';
+    if (!senderLabel && billing) {
+      const b = store.listBots().find((x) => x.id === botId);
+      if (b) senderLabel = b.name || '';
+    }
+    const failureText = billing ? formatBillingMessage(senderLabel) : `执行失败：${msgText}`;
     let finalMsg = message;
     if (message) {
       finalMsg = store.updateMessage(sid, message.id, {
@@ -443,6 +459,7 @@ module.exports = {
   ALLOWED_DELETE_ROOTS,
   BILLING_RE,
   BILLING_MESSAGE,
+  formatBillingMessage,
   SKIP_SCAN_DIRS,
   active,
   botChatQueues,

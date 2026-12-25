@@ -635,8 +635,232 @@
   background: rgba(28, 27, 24, 0.03);
 }
 
-/* ---------- 7. Unified Reduced-Motion Guarantee ---------- */
+/* ---------- 7. Offline Voice Input (Mic, Waveform & Settings Card) ---------- */
+@keyframes mVoiceRecPulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.42);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(0.92);
+    box-shadow: 0 0 0 6px rgba(220, 38, 38, 0);
+  }
+}
+
+.voice-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  color: var(--muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  transition:
+    background-color var(--m-dur-fast) var(--m-ease-out),
+    border-color var(--m-dur-fast) var(--m-ease-out),
+    color var(--m-dur-fast) var(--m-ease-out),
+    transform var(--m-dur-micro) var(--m-ease-press);
+}
+
+.voice-mic-btn:hover:not(:disabled) {
+  background: var(--hover);
+  border-color: var(--line-strong);
+  color: var(--text);
+}
+
+.voice-mic-btn:active:not(:disabled) {
+  transform: scale(0.93);
+}
+
+.voice-mic-btn.recording {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(220, 38, 38, 0.42);
+  color: #dc2626;
+  animation: mVoiceRecPulse 1.5s var(--m-ease-fluid) infinite;
+}
+
+.voice-mic-btn.transcribing {
+  cursor: wait;
+  opacity: 0.85;
+}
+
+.voice-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  background: color-mix(in srgb, #dc2626 6%, var(--bg-soft));
+  font-size: 12px;
+  animation: mStepIn var(--m-dur-fast) var(--m-ease-out) both;
+}
+
+.voice-live-bar.transcribing {
+  border-color: color-mix(in srgb, var(--m-warm-accent) 28%, var(--line));
+  background: color-mix(in srgb, var(--m-warm-accent) 6%, var(--bg-soft));
+}
+
+.voice-rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #dc2626;
+  flex: 0 0 auto;
+  animation: mVoiceRecPulse 1.4s var(--m-ease-fluid) infinite;
+}
+
+.voice-waveform {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.voice-waveform span {
+  display: block;
+  width: 2.5px;
+  height: 14px;
+  border-radius: 999px;
+  background: #dc2626;
+  transform-origin: center;
+  transition: transform 75ms linear;
+}
+
+.voice-live-label {
+  font-weight: 560;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.voice-live-hint {
+  font-size: 11px;
+  color: var(--muted-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-live-actions {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.voice-inline-alert {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  font-size: 12px;
+}
+
+[data-theme='dark'] .voice-inline-alert,
+[data-palette='soot'] .voice-inline-alert,
+[data-palette='ios-dark'] .voice-inline-alert {
+  color: #f87171;
+}
+
+.voice-status-card {
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voice-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.voice-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.voice-stat span {
+  font-size: 11px;
+  color: var(--muted-2);
+}
+
+.voice-stat strong {
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-stat strong.ok {
+  color: #16a34a;
+}
+
+.voice-stat strong.warn {
+  color: #d97706;
+}
+
+.voice-stat strong.err {
+  color: #dc2626;
+}
+
+.voice-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.voice-progress-line {
+  font-size: 11.5px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voice-notice {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.voice-notice.ok {
+  color: #16a34a;
+}
+
+.voice-notice.err {
+  color: #dc2626;
+}
+
+/* ---------- 8. Unified Reduced-Motion Guarantee ---------- */
 @media (prefers-reduced-motion: reduce) {
+  .voice-mic-btn.recording,
+  .voice-rec-dot,
+  .voice-live-bar,
+  .voice-waveform span,
   .claude-sparkle::before,
   .claude-sparkle .m-sparkle-svg,
   .shimmer-text,

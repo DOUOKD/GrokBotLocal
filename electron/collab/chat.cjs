@@ -559,7 +559,13 @@ async function runChatImpl({
 
       const billingFailure = results.find((r) => r.billing);
       if (billingFailure) {
-        return run.fail(Object.assign(new Error(runtime.BILLING_MESSAGE), { billing: true }));
+        const billingActor = billingFailure.name || bot.name || '';
+        return run.fail(
+          Object.assign(new Error(runtime.formatBillingMessage(billingActor)), {
+            billing: true,
+            billingActor
+          })
+        );
       }
       const summaryLine = results
         .map((r) => `${r.name}${r.pendingApproval ? '待批准' : r.ok ? '完成' : '失败'}`)

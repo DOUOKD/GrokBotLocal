@@ -263,6 +263,16 @@ const DEFAULT_SETTINGS = {
   executionOnThisComputer: true,
   engineTimeoutMs: 0,
   models: DEFAULT_MODELS,
+  voice: {
+    enabled: true,
+    engine: 'faster-whisper',
+    pythonPath: '',
+    model: 'small',
+    language: 'zh',
+    device: 'auto',
+    hotkey: 'Alt+V',
+    initialPrompt: '以下是普通话与英文技术词汇混合的语音，包含：GrokBot, Claude, Codex, Antigravity, DeepSeek, Ollama, GitHub, API, JSON, TypeScript, React, Electron, CSS, HTML, Token, 402。'
+  },
   codex: {
     enabled: true,
     path: '',

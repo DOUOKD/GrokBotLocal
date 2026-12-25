@@ -499,6 +499,41 @@ export interface UpdateState {
   error?: string;
 }
 
+export interface VoiceSettings {
+  enabled: boolean;
+  engine?: 'faster-whisper';
+  pythonPath?: string;
+  model: 'tiny' | 'base' | 'small' | 'medium' | 'large-v3-turbo' | string;
+  language: 'zh' | 'en' | 'auto' | string;
+  device: 'auto' | 'cuda' | 'cpu' | string;
+  hotkey?: string;
+  initialPrompt?: string;
+}
+
+export interface VoiceModelOption {
+  id: string;
+  label: string;
+  desc: string;
+}
+
+export interface VoiceStatus {
+  pythonPath: string;
+  pythonVersion: string;
+  fasterWhisperInstalled: boolean;
+  fasterWhisperVersion: string;
+  cudaDevices: number;
+  downloadedModels: string[];
+  modelsDir: string;
+  availableModels: VoiceModelOption[];
+  workerState: 'idle' | 'loading' | 'ready' | 'error';
+  workerModel: string;
+  workerDevice: string;
+  workerComputeType: string;
+  lastError: string;
+  installing: boolean;
+  config: VoiceSettings;
+}
+
 export interface Settings {
   theme: 'bento' | 'soot' | 'ivory' | 'ios' | 'ios-dark' | 'light' | 'dark' | 'system';
   language: string;
@@ -513,6 +548,7 @@ export interface Settings {
   executionOnThisComputer: boolean;
   engineTimeoutMs: number;
   models: string[];
+  voice?: VoiceSettings;
   codex: { enabled: boolean; path: string; sandbox: string; workspace: string };
   antigravity: { enabled: boolean; transport?: 'cli' | 'desktop'; cliPath?: string; dataDir: string };
   claude: { enabled: boolean; mode?: 'cc-switch' | 'custom'; nativeMode?: boolean; path?: string; baseUrl: string; authToken: string; model: string };

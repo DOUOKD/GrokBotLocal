@@ -35,6 +35,7 @@ import {
   shortTierLabel,
   tierDotClass
 } from '../utils/modelHelpers';
+import { startVoiceCapture, VoiceCaptureSession } from '../utils/audioCapture';
 
 function formatStreamDisplayText(raw: string, running: boolean): string {
   if (!raw) return '';
@@ -305,6 +306,7 @@ interface Props {
     mode: 'default' | 'speed' | 'balanced' | 'deep';
   }) => Promise<void> | void;
   onOpenSettings: () => void;
+  onOpenVoiceSettings?: () => void;
   onOpenWorkbench?: () => void;
   onOpenLocalModels?: () => void;
   onOpenCommandPalette?: () => void;
@@ -494,16 +496,17 @@ interface ErrorDiagnosis {
   canRetry: boolean;
 }
 
-function classifyError(rawText: string, engine?: Bot['engine']): ErrorDiagnosis {
+function classifyError(rawText: string, engine?: Bot['engine'], senderName?: string): ErrorDiagnosis {
   const s = String(rawText || '');
-  const isClaude = (engine || 'claude') === 'claude';
+  const isClaude = engine === 'claude';
+  const whoPrefix = senderName ? `「${senderName}」` : '';
   if (/\b402\b|Insufficient\s*Balance|余额不足/i.test(s)) {
     return {
       code: '402',
-      title: '当前接口余额不足（HTTP 402）',
+      title: whoPrefix ? `${whoPrefix}接口余额不足（HTTP 402）` : '当前接口余额不足（HTTP 402）',
       summary: isClaude
-        ? 'CC Switch 当前所选供应商账户余额已用尽（禁止重试）。请打开 CC Switch 切换供应商或充值后再发新消息。'
-        : '当前模型服务端返回余额不足（禁止重试），请切换可用模型或充值后再试。',
+        ? `${whoPrefix ? `${whoPrefix}（` : ''}CC Switch 当前所选供应商${whoPrefix ? '）' : ''}账户余额已用尽（禁止重试）。请打开 CC Switch 切换供应商或充值后再发新消息。`
+        : `${whoPrefix ? `成员${whoPrefix}` : '当前'}使用的模型接口返回余额不足（禁止重试）。请在「设置 → 执行引擎 / 供应商」或右侧详情中更换有余额的 Key / 供应商后再试。`,
       showCcSwitch: isClaude,
       showFallbackAg: false,
       showSettings: true,
@@ -513,10 +516,10 @@ function classifyError(rawText: string, engine?: Bot['engine']): ErrorDiagnosis 
   if (/\b401\b|invalid[_\s-]*api[_\s-]*key|unauthorized|authentication\s*failed|鉴权|缺少\s*Token/i.test(s)) {
     return {
       code: '401',
-      title: 'API 鉴权未通过（HTTP 401）',
+      title: whoPrefix ? `${whoPrefix}鉴权未通过（HTTP 401）` : 'API 鉴权未通过（HTTP 401）',
       summary: isClaude
         ? 'API Key 无效或已失效，请在 CC Switch 或「设置 → 执行引擎」中检查凭证配置。'
-        : '接口凭证校验失败，请在设置中检查执行引擎配置。',
+        : `${whoPrefix ? `成员${whoPrefix}的` : ''}接口凭证校验失败或登录已过期，请在设置或终端中检查对应引擎配置。`,
       showCcSwitch: isClaude,
       showFallbackAg: engine !== 'antigravity',
       showSettings: true,
@@ -526,7 +529,7 @@ function classifyError(rawText: string, engine?: Bot['engine']): ErrorDiagnosis 
   if (/\b429\b|ResourceExhausted|rate[_\s-]*limit|quota|too many requests|额度已用完|上限/i.test(s)) {
     return {
       code: '429',
-      title: '触发频率或额度上限（HTTP 429）',
+      title: whoPrefix ? `${whoPrefix}触发频率或额度上限（HTTP 429）` : '触发频率或额度上限（HTTP 429）',
       summary: '当前模型配额暂时受限，可稍后重试、切换供应商，或在设置中调整备用模型优先级。',
       showCcSwitch: isClaude,
       showFallbackAg: isClaude,
@@ -537,10 +540,10 @@ function classifyError(rawText: string, engine?: Bot['engine']): ErrorDiagnosis 
   if (/ECONNREFUSED|15721|ETIMEDOUT|ECONNRESET|TLS|fetch failed|network|连接超时|超时/i.test(s)) {
     return {
       code: 'network',
-      title: '网络连接超时或本地代理未响应',
+      title: whoPrefix ? `${whoPrefix}网络连接超时` : '网络连接超时或本地代理未响应',
       summary: isClaude
         ? '未能收到模型响应，请确认 CC Switch 本地代理（127.0.0.1:15721）与网络连接正常。'
-        : '网络连接超时或中断，请检查网络或代理状态后重试。',
+        : `${whoPrefix ? `成员${whoPrefix}` : '当前接口'}网络连接超时或中断，请检查网络、代理或登录状态后重试。`,
       showCcSwitch: isClaude,
       showFallbackAg: false,
       showSettings: true,
@@ -587,11 +590,30 @@ type DisplayEntry =
       key: string;
       latest: Message;
       items: Message[];
+      senderKey: string;
+      senderBot: Bot | null;
       diagnosis: ErrorDiagnosis;
       lastUserPrompt: string;
     };
 
-function buildDisplayEntries(list: Message[], engine?: Bot['engine']): DisplayEntry[] {
+function resolveMessageSenderBot(m: Message, allBots: Bot[]): Bot | null {
+  if (m.senderBotId) {
+    const byId = allBots.find((b) => b.id === m.senderBotId && b.kind !== 'group');
+    if (byId) return byId;
+  }
+  if (m.senderName) {
+    const byName = allBots.find((b) => b.kind !== 'group' && b.name === m.senderName);
+    if (byName) return byName;
+  }
+  return null;
+}
+
+function buildDisplayEntries(
+  list: Message[],
+  engine?: Bot['engine'],
+  allBots: Bot[] = [],
+  isGroupContext = false
+): DisplayEntry[] {
   const entries: DisplayEntry[] = [];
   let lastDay = '';
   let lastUserPrompt = '';
@@ -634,9 +656,18 @@ function buildDisplayEntries(list: Message[], engine?: Bot['engine']): DisplayEn
       Boolean(m.content && !/^上次运行被中断/.test(m.content.trim()));
 
     if (isBotTextError) {
-      const diag = classifyError(m.content, engine);
+      const senderBot = isGroupContext ? resolveMessageSenderBot(m, allBots) : null;
+      const effectiveEngine = senderBot ? senderBot.engine : isGroupContext ? undefined : engine;
+      const effectiveSenderName = isGroupContext ? m.senderName || senderBot?.name || undefined : undefined;
+      const senderKey = isGroupContext ? m.senderBotId || senderBot?.id || m.senderName || '' : '';
+      const diag = classifyError(m.content, effectiveEngine, effectiveSenderName);
       const prevEntry = entries[entries.length - 1];
-      if (prevEntry && prevEntry.type === 'err-group' && prevEntry.diagnosis.code === diag.code) {
+      if (
+        prevEntry &&
+        prevEntry.type === 'err-group' &&
+        prevEntry.diagnosis.code === diag.code &&
+        prevEntry.senderKey === senderKey
+      ) {
         prevEntry.items.push(m);
         prevEntry.latest = m;
         if (lastUserPrompt) prevEntry.lastUserPrompt = lastUserPrompt;
@@ -648,6 +679,8 @@ function buildDisplayEntries(list: Message[], engine?: Bot['engine']): DisplayEn
         key: `err-${m.id}`,
         latest: m,
         items: [m],
+        senderKey,
+        senderBot,
         diagnosis: diag,
         lastUserPrompt
       });
@@ -683,15 +716,20 @@ function CopyBtn({ text }: { text: string }) {
 
 const ErrorGroupCard = React.memo(function ErrorGroupCard({
   bot,
+  senderBot,
+  isGroup,
   latest,
   items,
   diagnosis,
   lastUserPrompt,
   onRetry,
   onOpenSettings,
-  onFallbackToEngine
+  onFallbackToEngine,
+  onSelectBot
 }: {
   bot: Bot;
+  senderBot: Bot | null;
+  isGroup: boolean;
   latest: Message;
   items: Message[];
   diagnosis: ErrorDiagnosis;
@@ -699,15 +737,27 @@ const ErrorGroupCard = React.memo(function ErrorGroupCard({
   onRetry: (messageId: string) => void;
   onOpenSettings: () => void;
   onFallbackToEngine: (engine: Bot['engine'], promptText: string) => void;
+  onSelectBot?: (botId: string) => void;
 }) {
   const [showRaw, setShowRaw] = useState(false);
   const count = items.length;
+  const authorName = isGroup ? latest.senderName || senderBot?.name || bot.name : bot.name;
+  const authorColor = isGroup ? latest.senderColor || senderBot?.color || bot.color : bot.color;
+  const authorBlob = isGroup
+    ? typeof latest.senderBlob === 'number'
+      ? latest.senderBlob
+      : typeof senderBot?.blob === 'number'
+      ? senderBot.blob
+      : bot.blob
+    : bot.blob;
+  const authorRole = isGroup ? latest.senderRole || senderBot?.role || '' : '';
   return (
     <div className="msg-row bot">
-      <BlobAvatar color={bot.color} variant={bot.blob} size={30} />
+      <BlobAvatar color={authorColor} variant={authorBlob} size={30} />
       <div className="msg-main">
         <div className="msg-head">
-          <span className="msg-author">{bot.name}</span>
+          <span className="msg-author">{authorName}</span>
+          {authorRole ? <span className="chip-sender-role">{authorRole}</span> : null}
           {count > 1 ? <span className="chip-err-fold">已连续失败 {count} 次</span> : null}
           <span className="msg-time">{timeOf(latest.createdAt)}</span>
         </div>
@@ -718,6 +768,15 @@ const ErrorGroupCard = React.memo(function ErrorGroupCard({
             {diagnosis.canRetry ? (
               <button className="btn-primary slim" onClick={() => onRetry(latest.id)}>
                 重试
+              </button>
+            ) : null}
+            {isGroup && senderBot && onSelectBot ? (
+              <button
+                className="btn-primary slim"
+                onClick={() => onSelectBot(senderBot.id)}
+                title={`切换到「${authorName}」窗口管理其 API / 供应商`}
+              >
+                去管理「{authorName}」→
               </button>
             ) : null}
             {diagnosis.showCcSwitch ? (
@@ -754,7 +813,17 @@ const ErrorGroupCard = React.memo(function ErrorGroupCard({
       </div>
     </div>
   );
-}, (prev, next) => prev.latest === next.latest && prev.items.length === next.items.length && prev.bot.id === next.bot.id && prev.lastUserPrompt === next.lastUserPrompt);
+}, (prev, next) =>
+  prev.latest === next.latest &&
+  prev.items.length === next.items.length &&
+  prev.bot.id === next.bot.id &&
+  prev.isGroup === next.isGroup &&
+  prev.senderBot?.id === next.senderBot?.id &&
+  prev.senderBot?.engine === next.senderBot?.engine &&
+  prev.latest.senderName === next.latest.senderName &&
+  prev.latest.senderBotId === next.latest.senderBotId &&
+  prev.lastUserPrompt === next.lastUserPrompt
+);
 
 function ChoicesCard({
   message,
@@ -909,9 +978,16 @@ const MessageItem = React.memo(function MessageItem({
   const [approveError, setApproveError] = useState<string | null>(null);
 
   if (message.kind === 'roundtable' && message.roundtable) {
+    const verdictHost =
+      bot.kind === 'group'
+        ? allBots.find((b) => b.id === bot.hostBotId) ||
+          allBots.find((b) => b.kind !== 'group' && b.engine === 'claude') ||
+          undefined
+        : undefined;
     return (
       <RoundtableCard
         mainBot={bot}
+        verdictHost={verdictHost}
         message={message}
         onStop={onStop}
         onAddRound={onAddRound}
@@ -1695,6 +1771,7 @@ export function Chat({
   onUpdateBotModel,
   onApplyGroupPreset,
   onOpenSettings,
+  onOpenVoiceSettings,
   onOpenWorkbench,
   onOpenLocalModels,
   onOpenCommandPalette
@@ -1728,6 +1805,16 @@ export function Chat({
   const [openMenu, setOpenMenu] = useState<'autonomy' | 'effort' | 'model' | null>(null);
   const [isHeaderScrolled, setIsHeaderScrolled] = useState(false);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const [voicePhase, setVoicePhase] = useState<'idle' | 'recording' | 'transcribing'>('idle');
+  const [voiceLevels, setVoiceLevels] = useState<number[]>([0.2, 0.35, 0.5, 0.35, 0.2]);
+  const [voiceElapsedMs, setVoiceElapsedMs] = useState(0);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const [voiceStatusNote, setVoiceStatusNote] = useState<string>('');
+  const voiceSessionRef = useRef<VoiceCaptureSession | null>(null);
+  const textRef = useRef(text);
+  const attachmentsRef = useRef(attachments);
+  textRef.current = text;
+  attachmentsRef.current = attachments;
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
   const composerBoxRef = useRef<HTMLDivElement | null>(null);
   const popupListRef = useRef<HTMLDivElement | null>(null);
@@ -2068,13 +2155,136 @@ export function Chat({
     }
   }, [messages, task, bot.id, currentThreadId, canRoundtable, clearPinTimers, pinToBottomBurst]);
 
-  // Ctrl+F 聚焦当前对话搜索，Esc 停止当前运行任务（Ctrl+K 留给全局 TopBar 命令面板）
+  const fmtVoiceTime = (ms: number) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(s / 60);
+    return `${m}:${String(s % 60).padStart(2, '0')}`;
+  };
+
+  const cancelVoice = useCallback(() => {
+    if (voiceSessionRef.current) {
+      try { voiceSessionRef.current.cancel(); } catch {}
+      voiceSessionRef.current = null;
+    }
+    setVoicePhase('idle');
+    setVoiceElapsedMs(0);
+    setVoiceStatusNote('');
+  }, []);
+
+  const stopAndTranscribeVoice = useCallback(async () => {
+    const session = voiceSessionRef.current;
+    voiceSessionRef.current = null;
+    if (!session) {
+      setVoicePhase('idle');
+      return;
+    }
+    setVoicePhase('transcribing');
+    setVoiceStatusNote('离线转写中…');
+    setVoiceError(null);
+    try {
+      const rec = await session.stop();
+      if (rec.durationMs < 250) {
+        setVoicePhase('idle');
+        setVoiceStatusNote('');
+        flashToast('录音太短，已忽略');
+        return;
+      }
+      if (rec.peak < 0.004) {
+        setVoicePhase('idle');
+        setVoiceStatusNote('');
+        flashToast('未检测到有效人声');
+        return;
+      }
+      const res = await api.voice.transcribe({
+        wavBase64: rec.wavBase64,
+        durationMs: rec.durationMs,
+        peak: rec.peak
+      });
+      const recognized = String(res?.text || '').trim();
+      if (!recognized) {
+        flashToast('未识别出文字，可再说一次');
+      } else {
+        const cur = textRef.current || '';
+        const needSpace = cur && !/[\s\n]$/.test(cur) && /[A-Za-z0-9]$/.test(cur) && /^[A-Za-z0-9]/.test(recognized);
+        const merged = cur ? `${cur}${needSpace ? ' ' : ''}${recognized}` : recognized;
+        onDraftChange({ text: merged, attachments: attachmentsRef.current });
+        setTimeout(() => {
+          syncTextareaHeight();
+          taRef.current?.focus();
+        }, 0);
+        const sec = res?.elapsedMs ? `（${(res.elapsedMs / 1000).toFixed(1)}s${res.device ? ` · ${res.device}` : ''}）` : '';
+        flashToast(`已转写写入输入框${sec}`);
+      }
+    } catch (err: any) {
+      const msg = err?.message || '语音转写失败';
+      setVoiceError(msg);
+    } finally {
+      setVoicePhase('idle');
+      setVoiceElapsedMs(0);
+      setVoiceStatusNote('');
+    }
+  }, [onDraftChange]);
+
+  const toggleVoice = useCallback(async () => {
+    if (voicePhase === 'transcribing') return;
+    if (voicePhase === 'recording') {
+      await stopAndTranscribeVoice();
+      return;
+    }
+    setVoiceError(null);
+    setVoiceStatusNote('');
+    try {
+      const session = await startVoiceCapture((levels, elapsedMs) => {
+        setVoiceLevels(levels);
+        setVoiceElapsedMs(elapsedMs);
+      });
+      voiceSessionRef.current = session;
+      setVoiceElapsedMs(0);
+      setVoicePhase('recording');
+    } catch (err: any) {
+      const msg = err?.name === 'NotAllowedError'
+        ? '未获得麦克风权限，请在系统隐私设置中允许桌面应用访问麦克风'
+        : err?.message || '无法启动麦克风';
+      setVoiceError(msg);
+      setVoicePhase('idle');
+    }
+  }, [voicePhase, stopAndTranscribeVoice]);
+
+  useEffect(() => {
+    const off = api.onEvent?.((e: any) => {
+      if (e && e.type === 'voice:progress') {
+        if (e.phase === 'loading') setVoiceStatusNote(`正在加载模型 ${e.model || ''}…`);
+        else if (e.phase === 'fallback') setVoiceStatusNote('切换至 CPU int8 转写中…');
+      }
+    });
+    return () => {
+      if (typeof off === 'function') off();
+      if (voiceSessionRef.current) {
+        try { voiceSessionRef.current.cancel(); } catch {}
+        voiceSessionRef.current = null;
+      }
+    };
+  }, []);
+
+  // Ctrl+F 聚焦当前对话搜索，Alt+V 启停离线语音，Esc 优先取消录音再停止当前运行任务（Ctrl+K 留给全局 TopBar 命令面板）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
         e.preventDefault();
         setSearchOpen(true);
         setTimeout(() => searchInputRef.current?.focus(), 0);
+        return;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'v') {
+        if (document.querySelector('.overlay')) return;
+        e.preventDefault();
+        toggleVoice();
+        return;
+      }
+      if (e.key === 'Escape' && voicePhase === 'recording') {
+        e.preventDefault();
+        cancelVoice();
+        flashToast('已取消录音');
         return;
       }
       if (e.key === 'Escape' && !popup && !searchOpen && !rtOpen && isRunning) {
@@ -2087,7 +2297,7 @@ export function Chat({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [popup, searchOpen, rtOpen, isRunning, task?.id, onStop, onStopAll]);
+  }, [popup, searchOpen, rtOpen, isRunning, task?.id, onStop, onStopAll, voicePhase, toggleVoice, cancelVoice]);
 
   const onScroll = () => {
     const el = listRef.current;
@@ -2293,8 +2503,8 @@ export function Chat({
   }, [messages, searchQuery]);
 
   const displayEntries = useMemo(
-    () => buildDisplayEntries(visibleMessages, engine),
-    [visibleMessages, engine]
+    () => buildDisplayEntries(visibleMessages, engine, allBots, bot.kind === 'group'),
+    [visibleMessages, engine, allBots, bot.kind]
   );
 
   const isSearching = Boolean(searchQuery.trim());
@@ -2314,7 +2524,7 @@ export function Chat({
           key: entry.key,
           entryIndex,
           role: 'error',
-          author: bot.name,
+          author: bot.kind === 'group' ? entry.latest.senderName || entry.senderBot?.name || bot.name : bot.name,
           snippet: `${entry.items.length} 条连续异常 · ${entry.diagnosis.title}`,
           timeLabel: fmtShortTime(entry.latest.createdAt),
           tall: false,
@@ -2823,6 +3033,8 @@ export function Chat({
                   <div key={entry.key} data-tl-key={entry.key}>
                     <ErrorGroupCard
                       bot={bot}
+                      senderBot={entry.senderBot}
+                      isGroup={bot.kind === 'group'}
                       latest={entry.latest}
                       items={entry.items}
                       diagnosis={entry.diagnosis}
@@ -2830,6 +3042,7 @@ export function Chat({
                       onRetry={onRetry}
                       onOpenSettings={onOpenSettings}
                       onFallbackToEngine={onFallbackToEngine}
+                      onSelectBot={onSelectBot}
                     />
                   </div>
                 );
@@ -3045,6 +3258,53 @@ export function Chat({
               <button type="button" onClick={() => setReplyTarget(null)} title="取消引用">
                 ×
               </button>
+            </div>
+          ) : null}
+
+          {voicePhase === 'recording' ? (
+            <div className="voice-live-bar">
+              <span className="voice-rec-dot" aria-hidden="true" />
+              <div className="voice-waveform" aria-hidden="true">
+                {voiceLevels.map((lv, i) => (
+                  <span key={i} style={{ transform: `scaleY(${lv.toFixed(2)})` }} />
+                ))}
+              </div>
+              <span className="voice-live-label">正在聆听 · {fmtVoiceTime(voiceElapsedMs)}</span>
+              <span className="voice-live-hint">Alt+V / 点击麦克风完成转写</span>
+              <div className="voice-live-actions">
+                <button type="button" className="btn-ghost slim" onClick={cancelVoice}>
+                  取消
+                </button>
+                <button type="button" className="btn-primary slim" onClick={stopAndTranscribeVoice}>
+                  完成转写
+                </button>
+              </div>
+            </div>
+          ) : voicePhase === 'transcribing' ? (
+            <div className="voice-live-bar transcribing">
+              <span className="tl-spinner-ring" aria-hidden="true" />
+              <span className="shimmer-text">{voiceStatusNote || '离线转写中…'}</span>
+            </div>
+          ) : voiceError ? (
+            <div className="voice-inline-alert">
+              <span>{voiceError}</span>
+              <div className="voice-live-actions">
+                {onOpenVoiceSettings ? (
+                  <button
+                    type="button"
+                    className="btn-ghost slim"
+                    onClick={() => {
+                      setVoiceError(null);
+                      onOpenVoiceSettings();
+                    }}
+                  >
+                    去设置配置 →
+                  </button>
+                ) : null}
+                <button type="button" className="icon-btn" onClick={() => setVoiceError(null)} title="关闭提示">
+                  ×
+                </button>
+              </div>
             </div>
           ) : null}
 
@@ -3466,6 +3726,35 @@ export function Chat({
                   ■ 停止
                 </button>
               ) : null}
+              <button
+                type="button"
+                className={`voice-mic-btn ${voicePhase}`}
+                onClick={toggleVoice}
+                disabled={voicePhase === 'transcribing'}
+                title={
+                  voicePhase === 'recording'
+                    ? '停止录音并转写 (Alt+V)'
+                    : voicePhase === 'transcribing'
+                    ? '正在离线转写…'
+                    : '离线语音输入 (Alt+V)'
+                }
+                aria-label="语音输入"
+              >
+                {voicePhase === 'transcribing' ? (
+                  <span className="tl-spinner-ring" aria-hidden="true" />
+                ) : voicePhase === 'recording' ? (
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <rect x="4" y="4" width="8" height="8" rx="1.8" />
+                  </svg>
+                ) : (
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0" />
+                    <path d="M12 18v3" />
+                    <path d="M9 21h6" />
+                  </svg>
+                )}
+              </button>
               <button
                 className="send-btn"
                 onClick={send}

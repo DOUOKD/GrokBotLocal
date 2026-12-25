@@ -19,6 +19,7 @@ const updater = require('./updater.cjs');
 const localModels = require('./localModels.cjs');
 const antigravitySync = require('./antigravitySync.cjs');
 const modelCatalog = require('./modelCatalog.cjs');
+const voice = require('./voice.cjs');
 
 function emitToRenderers(payload) {
   try {
@@ -595,6 +596,13 @@ function register() {
     localModels.benchmarkModel(baseUrl, name, prompt, options)
   );
   ipcMain.handle('localModels:bindBot', (_e, payload) => localModels.bindOrCreateBot(payload || {}));
+
+  // 离线语音输入（faster-whisper）IPC
+  ipcMain.handle('voice:status', () => voice.probeStatus());
+  ipcMain.handle('voice:installDeps', () => voice.installDeps());
+  ipcMain.handle('voice:preload', (_e, opts) => voice.preload(opts || {}));
+  ipcMain.handle('voice:unload', () => voice.unload());
+  ipcMain.handle('voice:transcribe', (_e, payload) => voice.transcribe(payload || {}));
 }
 
 module.exports = { register };

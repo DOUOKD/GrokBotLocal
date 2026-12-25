@@ -185,6 +185,13 @@ contextBridge.exposeInMainWorld('grokbot', {
   workspace: {
     listFiles: (cwd, query) => invoke('workspace:listFiles', { cwd, query })
   },
+  voice: {
+    status: () => invoke('voice:status'),
+    installDeps: () => invoke('voice:installDeps'),
+    preload: (opts) => invoke('voice:preload', opts),
+    unload: () => invoke('voice:unload'),
+    transcribe: (payload) => invoke('voice:transcribe', payload)
+  },
   onEvent: (cb) => {
     const handler = (_e, data) => cb(data);
     ipcRenderer.on('grokbot:event', handler);

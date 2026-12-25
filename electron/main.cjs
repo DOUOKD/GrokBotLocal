@@ -8,6 +8,7 @@ const ipc = require('./ipc.cjs');
 const gateway = require('./gateway.cjs');
 const updater = require('./updater.cjs');
 const antigravitySync = require('./antigravitySync.cjs');
+const voice = require('./voice.cjs');
 
 // 默认开启 GPU 硬件加速以匹配显示器最高刷新率（120Hz/144Hz/240Hz）；仅显式传入 --software-gpu 时回退软渲染。
 if (process.argv.includes('--software-gpu')) {
@@ -347,10 +348,17 @@ app.whenReady().then(async () => {
       fs.writeFileSync(markerFile, curVer, 'utf8');
     }
   } catch (e) {}
+  try {
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) => {
+      callback(permission === 'media');
+    });
+    session.defaultSession.setPermissionCheckHandler((_wc, permission) => permission === 'media');
+  } catch (e) {}
   store.init();
   tasks.setEmitter(sendEvent);
   antigravitySync.setEmitter(sendEvent);
   updater.setEmitter(sendEvent);
+  voice.setEmitter(sendEvent);
   ipc.register();
   scheduler.start();
   gateway.start().catch(() => {});
@@ -427,6 +435,7 @@ app.on('before-quit', () => {
   try { gateway.stop(); } catch (e) {}
   try { tasks.cancelAll(); } catch (e) {}
   try { require('./engines/claude.cjs').closeWarmSessions(); } catch (e) {}
+  try { voice.shutdown(); } catch (e) {}
   // 退出前把合并窗口里尚未落盘的状态强制写下去
   try { store.flush(); } catch (e) {}
 });

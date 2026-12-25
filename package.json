@@ -1,6 +1,6 @@
 {
   "name": "grokbot-local",
-  "version": "3.3.6",
+  "version": "3.3.8",
   "private": true,
   "description": "本地运行的 AI 同事团队（Grok Bot 风格）",
   "author": "OKO",

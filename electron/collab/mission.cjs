@@ -735,6 +735,12 @@ async function runSingleStepAttempt({
   } catch (e) {
     const cancelled = Boolean(e && e.cancelled) || Boolean(parentSignal && parentSignal.aborted);
     const billing = Boolean(e && e.billing) || runtime.isBillingText(e && e.message);
+    const billingActor = target.name || step.to;
+    const billingText = runtime.formatBillingMessage(billingActor);
+    if (billing && e && typeof e === 'object') {
+      e.billing = true;
+      if (!e.billingActor) e.billingActor = billingActor;
+    }
     surface.closeStep(handle, {
       ok: false,
       cancelled,
@@ -755,8 +761,8 @@ async function runSingleStepAttempt({
       billing,
       noReroute: cancelled || billing,
       status: 'blocked',
-      summary: cancelled ? '已停止。' : billing ? runtime.BILLING_MESSAGE : `执行失败：${(e && e.message) || String(e)}`,
-      output: cancelled ? '已停止。' : billing ? runtime.BILLING_MESSAGE : `执行失败：${(e && e.message) || String(e)}`,
+      summary: cancelled ? '已停止。' : billing ? billingText : `执行失败：${(e && e.message) || String(e)}`,
+      output: cancelled ? '已停止。' : billing ? billingText : `执行失败：${(e && e.message) || String(e)}`,
       thinking: '',
       pendingApproval: false,
       attempt,

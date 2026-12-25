@@ -4,6 +4,7 @@ import { BlobAvatar, BLOB_COLORS } from './BlobAvatar';
 import { api } from '../api';
 import { AGENT_PRESETS, AgentPresetTemplate, PLANET_PRESETS } from '../utils/agentPresets';
 import { DirectionalStage, SpringSlidingRail, useSmoothWheelScroll } from './NotionMotion';
+import { VoiceSettingsTab } from './VoiceSettingsTab';
 
 export interface DiscoveredAgent {
   id: string;
@@ -1350,7 +1351,7 @@ export function SettingsModal({
   settings: Settings;
   engines: EngineStatus | null;
   dataDir: string;
-  initialTab?: 'general' | 'engine' | 'providers' | 'about';
+  initialTab?: 'general' | 'engine' | 'providers' | 'voice' | 'about';
   onClose: () => void;
   onSave: (patch: Partial<Settings>) => void;
   onCustomEnginesChanged?: (list: CustomEngine[]) => void;
@@ -1361,7 +1362,10 @@ export function SettingsModal({
   onOpenGateway?: () => void;
 }) {
   useEscClose(onClose);
-  const [tab, setTab] = useState<'general' | 'engine' | 'providers' | 'about'>(initialTab || 'general');
+  const [tab, setTab] = useState<'general' | 'engine' | 'providers' | 'voice' | 'about'>(initialTab || 'general');
+  useEffect(() => {
+    if (initialTab) setTab(initialTab);
+  }, [initialTab]);
   const [draft, setDraft] = useState<Settings>(JSON.parse(JSON.stringify(settings)));
   const [modelsText, setModelsText] = useState((settings.models || []).join('\n'));
   const [customList, setCustomList] = useState<CustomEngine[]>(settings.customEngines || []);
@@ -1537,6 +1541,7 @@ export function SettingsModal({
       models: models.length ? models : settings.models,
       codex: draft.codex,
       claude: draft.claude,
+      voice: draft.voice,
       update: draft.update
     });
   };
@@ -1558,6 +1563,9 @@ export function SettingsModal({
           <button data-rail-id="providers" className={tab === 'providers' ? 'active' : ''} onClick={() => setTab('providers')}>
             供应商
           </button>
+          <button data-rail-id="voice" className={tab === 'voice' ? 'active' : ''} onClick={() => setTab('voice')}>
+            语音输入
+          </button>
           {onOpenGateway ? (
             <button
               onClick={() => {
@@ -1574,14 +1582,24 @@ export function SettingsModal({
         </div>
         <div className="settings-main">
           <div className="modal-head">
-            <h3>{tab === 'general' ? '通用' : tab === 'engine' ? '执行引擎' : tab === 'providers' ? '供应商' : '关于'}</h3>
+            <h3>
+              {tab === 'general'
+                ? '通用'
+                : tab === 'engine'
+                ? '执行引擎'
+                : tab === 'providers'
+                ? '供应商'
+                : tab === 'voice'
+                ? '语音输入'
+                : '关于'}
+            </h3>
             <button className="icon-btn" onClick={onClose}>
               ×
             </button>
           </div>
           <DirectionalStage
             activeKey={tab}
-            order={['general', 'engine', 'providers', 'about']}
+            order={['general', 'engine', 'providers', 'voice', 'about']}
             style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}
           >
 
@@ -2097,6 +2115,25 @@ export function SettingsModal({
                     }
                   : undefined
               }
+            />
+          ) : null}
+
+          {tab === 'voice' ? (
+            <VoiceSettingsTab
+              value={
+                draft.voice || {
+                  enabled: true,
+                  engine: 'faster-whisper',
+                  pythonPath: '',
+                  model: 'small',
+                  language: 'zh',
+                  device: 'auto',
+                  hotkey: 'Alt+V',
+                  initialPrompt:
+                    '以下是普通话与英文技术词汇混合的语音，包含：GrokBot, Claude, Codex, Antigravity, DeepSeek, Ollama, GitHub, API, JSON, TypeScript, React, Electron, CSS, HTML, Token, 402。'
+                }
+              }
+              onChange={(nextVoice) => patch({ voice: nextVoice })}
             />
           ) : null}
 

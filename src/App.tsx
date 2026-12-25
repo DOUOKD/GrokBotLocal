@@ -60,6 +60,14 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(
     () => new URLSearchParams(window.location.search).get('settings') === '1'
   );
+  const [settingsTab, setSettingsTab] = useState<'general' | 'engine' | 'providers' | 'voice' | 'about'>(() => {
+    const t = new URLSearchParams(window.location.search).get('settingsTab');
+    return t === 'engine' || t === 'providers' || t === 'voice' || t === 'about' ? t : 'general';
+  });
+  const openSettingsTab = (tab: 'general' | 'engine' | 'providers' | 'voice' | 'about' = 'general') => {
+    setSettingsTab(tab);
+    setSettingsOpen(true);
+  };
   const [newBotOpen, setNewBotOpen] = useState(false);
   const [discoverOpen, setDiscoverOpen] = useState(false);
   const [gatewayOpen, setGatewayOpen] = useState(false);
@@ -693,7 +701,8 @@ export default function App() {
           onUpdateBot={(patch) => runSafe(() => updateBot(activeBot.id, patch))}
           onUpdateBotModel={(payload) => runSafe(() => updateBotModel(payload))}
           onApplyGroupPreset={(payload) => runSafe(() => applyGroupPreset(payload))}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={() => openSettingsTab('general')}
+          onOpenVoiceSettings={() => openSettingsTab('voice')}
           onOpenWorkbench={() => setWorkbenchOpen(true)}
           onOpenLocalModels={() => setLocalModelsOpen(true)}
           onOpenCommandPalette={() => setCmdOpen(true)}
@@ -724,6 +733,9 @@ export default function App() {
           tasks={botTasks}
           onClose={() => setPanel(null)}
           onUpdate={(patch) => updateBot(activeBot.id, patch)}
+          onUpdateBot={(botId, patch) => updateBot(botId, patch)}
+          onSelectBot={selectBot}
+          onOpenSettings={() => setSettingsOpen(true)}
           onUpdateModel={(payload) => runSafe(() => updateBotModel(payload))}
           onApplyPreset={(payload) => runSafe(() => applyGroupPreset(payload))}
           onResetSession={() => resetBotSession(activeBot.id, activeThreadId)}
@@ -833,14 +845,7 @@ export default function App() {
           settings={settings}
           engines={engines}
           dataDir={dataDir}
-          initialTab={
-            (new URLSearchParams(window.location.search).get('settingsTab') as
-              | 'general'
-              | 'engine'
-              | 'providers'
-              | 'about'
-              | null) || 'general'
-          }
+          initialTab={settingsTab}
           onClose={() => setSettingsOpen(false)}
           onSave={(patch) => runSafe(() => saveSettings(patch))}
           onCustomEnginesChanged={(list) => setSettings((s) => (s ? { ...s, customEngines: list } : s))}

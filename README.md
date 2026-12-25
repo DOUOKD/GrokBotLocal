@@ -12,11 +12,23 @@
 
 ## 安装与启动
 
-- 安装包：`dist/GrokBot Local Setup 3.3.6.exe`（NSIS，可选安装目录，自动创建带版本号桌面快捷方式）
+- 安装包：`dist/GrokBot Local Setup 3.3.8.exe`（NSIS，可选安装目录，自动创建带版本号桌面快捷方式）
 - 开发模式：在项目根目录执行 `npm install` 后运行 `npm run dev`
 - 校验与测试：`npm run typecheck`、`npm test`、`npm run build`
 - 打包发行：`npm run release`（自动打包并同步到发布与更新服务及桌面安装包目录与 `.zip`）
 - 新电脑首次上手：安装包不包含 `Claude Code CLI` / `Codex CLI` 二进制，首次打开可通过内置「新手上手指南」一键扫描本机 Agent 或下载 CLI，也可直接在 **⚡ 内置 CC Switch 网关** 中填写自定义 HTTP API（DeepSeek / OpenAI / Anthropic）即刻使用。
+
+### v3.3.8 亮点
+- **新增纯离线高精度语音输入（Python `faster-whisper`）**：
+  - 新增 [electron/voice.cjs](electron/voice.cjs) 与常驻热启动进程 [electron/voice_worker.py](electron/voice_worker.py)（启动时自动从 `app.asar` 同步脚本至 `userData/voice/`，空闲 10 分钟自动释放显存/内存）：自动优先启用 CUDA GPU 加速，缺少运行库或运行时异常时自动平滑回退 CPU `int8`；支持系统代理下载模型、VAD 静音过滤、幻觉过滤与技术热词 `initial_prompt`。
+  - 前端新增 16kHz 单声道 PCM WAV 录音模块 [src/utils/audioCapture.ts](src/utils/audioCapture.ts)（`OfflineAudioContext` 高质量重采样，零外部编解码依赖）、输入框麦克风按钮与 5 柱实时波形条（支持 `Alt+V` 启停、`Esc` 取消、转写后写入输入框供确认）；[electron/main.cjs](electron/main.cjs) 显式放行 `media` 麦克风权限。
+  - 设置页新增「语音输入」页签（[src/components/VoiceSettingsTab.tsx](src/components/VoiceSettingsTab.tsx)）：实时探测 Python / `faster-whisper` / CUDA / 模型状态，支持一键安装依赖、下载预热模型、卸载释放显存、切换模型（`tiny`/`base`/`small`/`medium`/`large-v3-turbo`）、语言、设备与热词提示词；新增回归测试 `tests/smoke-voice.cjs`。
+
+### v3.3.7 亮点
+- **彻底修复群聊报错归属错位与「Claude / CC Switch」误导提示**：
+  - 后端 [electron/collab/runtime.cjs](electron/collab/runtime.cjs)、`chat.cjs`、`mission.cjs` 移除写死的「Claude 主 Bot 额度不足」，新增 `formatBillingMessage(actor)`，按实际触发 402 的成员或子步骤 Bot 精确提示，不再甩锅给 Claude 或群聊本身。
+  - 前端 [src/components/Chat.tsx](src/components/Chat.tsx) 修复 `ErrorGroupCard` 与 `buildDisplayEntries`：改用真实发言成员的头像、名字、引擎与诊断文案（非 Claude 成员不再误显示「打开 CC Switch」），按 `(errorCode, senderKey)` 独立分组避免不同成员报错混并，并在群报错卡上直接提供「去管理「成员名」→」按钮；圆桌裁决卡同步显示主持 Bot 名称（`RoundtableCard.tsx`）。
+- **群聊右侧详情面板新增「群成员 API / 供应商」直达管理**：在 [src/components/Panels.tsx](src/components/Panels.tsx) 群聊详情页展示每个成员的实际通道/端点、主持与健康状态徽标，支持直接在群内切换成员供应商、一键打开设置或跳转对应成员窗口。新增回归测试 `tests/smoke-error-attribution.cjs`。
 
 ### v3.3.6 亮点
 - **Antigravity CLI 自动注入 Windows 系统代理**：`agy.exe` 是 Go 程序，不读取 Windows 系统代理（仅识别 `HTTP_PROXY`/`HTTPS_PROXY` 环境变量），在系统代理开启时仍直连 Google 端点导致 `TLS handshake timeout` / `loadCodeAssist: EOF`。`electron/engines/agyCli.cjs` 新增 `systemProxyEnv()`，当父进程未显式配置代理时自动读取注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 的 `ProxyEnable`/`ProxyServer`（支持 `host:port` 与分协议格式），在 `spawnAgyStream` 与 `execSimple` 两处启动 `agy.exe` 时注入 `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`（自动追加 `127.0.0.1,localhost,::1`），已有代理环境变量时尊重用户配置不覆盖；同步补齐 `tests/smoke-agy-cli.cjs` 代理注入用例。
@@ -222,9 +234,9 @@ Claude 主 Bot 需要本机已安装 Claude Code CLI，并在「设置 → 执�
 - 聊天标题右侧：对话搜索、详情 / 资料库 / 电脑 三个面板
 - 设置：左下角「设置」，可切主题（浅色/深色/跟随系统）、模型优先级、Codex 路径、自动批准、自动派活、圆桌讨论开关
 
-## 当前版本：v3.3.6
+## 当前版本：v3.3.8
 
-最新特性与修复见文档顶部的 `### v3.3.6 亮点` 至 `### v3.2.0 亮点`。以下保留历史里程碑记录：
+最新特性与修复见文档顶部的 `### v3.3.8 亮点` 至 `### v3.2.0 亮点`。以下保留历史里程碑记录：
 
 1.0.0。**供应商与容灾 + 原生用量账本**——统一管理 Claude/Codex/HTTP 供应商，密钥 DPAPI 加密；故障转移、熔断、401/402/403 不切换；单聊/群聊/圆桌统一记账，按供应商与模型看成本。
 
