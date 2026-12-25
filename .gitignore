@@ -26,7 +26,9 @@ launch-grokbot.vbs
 /tasks.cjs
 HANDOVER.md
 
-# OS / IDE files
+# OS / IDE / Python cache files
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
 *.swp
