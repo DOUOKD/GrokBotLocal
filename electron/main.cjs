@@ -366,6 +366,11 @@ app.whenReady().then(async () => {
   setTimeout(() => {
     antigravitySync.flushPendingSync().catch(() => {});
   }, 2500);
+  if (!screenshotPath && !previewDataArg) {
+    setTimeout(() => {
+      voice.warmupIfDownloaded();
+    }, 3500);
+  }
   const agSyncTimer = setInterval(() => {
     if (antigravitySync.hasPendingWork()) {
       antigravitySync.flushPendingSync().catch(() => {});

@@ -236,13 +236,18 @@ def run_transcribe(req):
 
     def do_once():
         model_obj = _state["model_obj"]
+        raw_beam = req.get("beam_size")
+        beam = int(raw_beam) if raw_beam is not None else (5 if dev == "cuda" else 1)
+        beam = max(1, min(5, beam))
         segments, info = model_obj.transcribe(
             audio_input,
             language=language,
             initial_prompt=initial_prompt,
             vad_filter=True,
-            vad_parameters={"min_silence_duration_ms": 400, "speech_pad_ms": 200},
-            beam_size=5,
+            vad_parameters={"min_silence_duration_ms": 350, "speech_pad_ms": 160},
+            beam_size=beam,
+            best_of=1 if beam == 1 else beam,
+            without_timestamps=True,
             condition_on_previous_text=False,
             no_speech_threshold=0.6,
         )

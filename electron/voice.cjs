@@ -14,7 +14,7 @@ const MODELS = [
   { id: 'large-v3-turbo', label: 'large-v3-turbo（旗舰 ~1.6GB）', desc: '近乎满血准确率，RTX GPU 极速' }
 ];
 
-const IDLE_UNLOAD_MS = 10 * 60 * 1000;
+const IDLE_UNLOAD_MS = 30 * 60 * 1000;
 
 let worker = null;
 let workerReady = false;
@@ -200,8 +200,21 @@ function probeStatus() {
   if (!pythonPath) return { ...base, lastError: base.lastError || '未检测到 Python 3 环境' };
   try {
     const script = [
-      'import json, sys',
-      'out = {"py": sys.version.split()[0], "fw": None, "cuda": 0}',
+      'import ctypes, json, os, site, sys',
+      'if sys.platform == "win32":',
+      '  roots = list(site.getsitepackages() or [])',
+      '  us = site.getusersitepackages()',
+      '  if us: roots.append(us)',
+      '  for r in roots:',
+      '    nv = os.path.join(r, "nvidia")',
+      '    if os.path.isdir(nv):',
+      '      for sub in os.listdir(nv):',
+      '        bd = os.path.join(nv, sub, "bin")',
+      '        if os.path.isdir(bd):',
+      '          try: os.add_dll_directory(bd)',
+      '          except Exception: pass',
+      '          os.environ["PATH"] = bd + os.pathsep + os.environ.get("PATH", "")',
+      'out = {"py": sys.version.split()[0], "fw": None, "cuda": 0, "cublas": False}',
       'try:',
       '  import faster_whisper',
       '  out["fw"] = getattr(faster_whisper, "__version__", "installed")',
@@ -209,7 +222,15 @@ function probeStatus() {
       '  pass',
       'try:',
       '  import ctranslate2',
-      '  out["cuda"] = int(ctranslate2.get_cuda_device_count() or 0)',
+      '  cnt = int(ctranslate2.get_cuda_device_count() or 0)',
+      '  ok = cnt > 0',
+      '  if ok and sys.platform == "win32":',
+      '    try:',
+      '      ctypes.WinDLL("cublas64_12.dll")',
+      '      out["cublas"] = True',
+      '    except OSError:',
+      '      ok = False',
+      '  out["cuda"] = cnt if ok else 0',
       'except Exception:',
       '  pass',
       'print(json.dumps(out))'
@@ -567,12 +588,23 @@ function shutdown() {
   }
 }
 
+function warmupIfDownloaded() {
+  try {
+    const cfg = getVoiceConfig();
+    if (!cfg.enabled) return;
+    if (!listDownloadedModels().includes(cfg.model)) return;
+    if (!resolvePython(cfg.pythonPath)) return;
+    preload({ model: cfg.model, device: cfg.device }).catch(() => {});
+  } catch (e) {}
+}
+
 module.exports = {
   MODELS,
   setEmitter,
   getVoiceConfig,
   probeStatus,
   preload,
+  warmupIfDownloaded,
   transcribe,
   installDeps,
   unload,

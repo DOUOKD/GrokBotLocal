@@ -277,7 +277,7 @@ export function VoiceSettingsTab({
         />
       </div>
 
-      <div className="hint">提示：模型文件保存在 {status?.modelsDir || '本机 userData/voice/models'}；空闲 10 分钟未说话会自动释放显存。</div>
+      <div className="hint">提示：模型文件保存在 {status?.modelsDir || '本机 userData/voice/models'}；启动后若模型已下载会自动后台静默预热，空闲 30 分钟自动释放显存。</div>
     </div>
   );
 }

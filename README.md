@@ -12,11 +12,16 @@
 
 ## 安装与启动
 
-- 安装包：`dist/GrokBot Local Setup 3.3.8.exe`（NSIS，可选安装目录，自动创建带版本号桌面快捷方式）
+- 安装包：`dist/GrokBot Local Setup 3.3.9.exe`（NSIS，可选安装目录，自动创建带版本号桌面快捷方式）
 - 开发模式：在项目根目录执行 `npm install` 后运行 `npm run dev`
 - 校验与测试：`npm run typecheck`、`npm test`、`npm run build`
 - 打包发行：`npm run release`（自动打包并同步到发布与更新服务及桌面安装包目录与 `.zip`）
 - 新电脑首次上手：安装包不包含 `Claude Code CLI` / `Codex CLI` 二进制，首次打开可通过内置「新手上手指南」一键扫描本机 Agent 或下载 CLI，也可直接在 **⚡ 内置 CC Switch 网关** 中填写自定义 HTTP API（DeepSeek / OpenAI / Anthropic）即刻使用。
+
+### v3.3.9 亮点
+- **离线语音输入大幅提速（RTX GPU 加速 + 后台静默预热 + 解码优化）**：
+  - [electron/voice_worker.py](electron/voice_worker.py) 启用自适应解码（CUDA GPU 用 `beam_size=5` 兼顾最高准确率与 ~180ms 响应，CPU 自动切 `beam_size=1` 保流畅）并开启 `without_timestamps=True` 与收紧静音垫片；
+  - [electron/voice.cjs](electron/voice.cjs) 与 [electron/main.cjs](electron/main.cjs) 新增 `warmupIfDownloaded()` 启动后 3.5 秒静默预热（仅当模型已下载且非预览模式时触发），空闲回收时间延长至 30 分钟；同时完善 `probeStatus()` 的 `cublas64_12.dll` 真实可用性探测，避免误报 GPU 就绪。
 
 ### v3.3.8 亮点
 - **新增纯离线高精度语音输入（Python `faster-whisper`）**：
@@ -234,9 +239,9 @@ Claude 主 Bot 需要本机已安装 Claude Code CLI，并在「设置 → 执�
 - 聊天标题右侧：对话搜索、详情 / 资料库 / 电脑 三个面板
 - 设置：左下角「设置」，可切主题（浅色/深色/跟随系统）、模型优先级、Codex 路径、自动批准、自动派活、圆桌讨论开关
 
-## 当前版本：v3.3.8
+## 当前版本：v3.3.9
 
-最新特性与修复见文档顶部的 `### v3.3.8 亮点` 至 `### v3.2.0 亮点`。以下保留历史里程碑记录：
+最新特性与修复见文档顶部的 `### v3.3.9 亮点` 至 `### v3.2.0 亮点`。以下保留历史里程碑记录：
 
 1.0.0。**供应商与容灾 + 原生用量账本**——统一管理 Claude/Codex/HTTP 供应商，密钥 DPAPI 加密；故障转移、熔断、401/402/403 不切换；单聊/群聊/圆桌统一记账，按供应商与模型看成本。
 
